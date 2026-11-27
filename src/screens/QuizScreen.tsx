@@ -156,6 +156,18 @@ function QuizPlayer({ quizzes, done = 0, total, lastLabel, onDone, onExit, onOpe
   const adSheet = useAdSheet(FEED);
   const pager = useRef<ReelPagerHandle>(null);
   useReelTimer(focused);
+  /** Replays the active question's line when it stays quiet because it was already heard. */
+  const [replay, setReplay] = useState<(() => void) | null>(null);
+  const onSpeaker = () => {
+    if (muted) {
+      settings.toggleMuted();
+      replay?.();
+    } else if (replay) {
+      replay();
+    } else {
+      settings.toggleMuted();
+    }
+  };
 
   const [items] = useState(() => quizzes.map(q => ({ key: q.id, item: q })));
   const lastKey = items[items.length - 1]?.key;
@@ -199,9 +211,9 @@ function QuizPlayer({ quizzes, done = 0, total, lastLabel, onDone, onExit, onOpe
         <ReelTabs active="Quiz" theme="light" onChange={onOpenLearn} />
         <View style={styles.headerEnd}>
           <IconButton
-            icon={muted ? 'mute' : 'volume'}
-            label={muted ? 'Turn sound on' : 'Turn sound off'}
-            onPress={settings.toggleMuted}
+            icon={muted || replay ? 'mute' : 'volume'}
+            label={muted ? 'Turn sound on' : replay ? 'Listen again' : 'Turn sound off'}
+            onPress={onSpeaker}
           />
           {onExit ? (
             <IconButton icon="close" label="Leave the quiz. Your progress is saved." onPress={onExit} />
@@ -247,6 +259,7 @@ function QuizPlayer({ quizzes, done = 0, total, lastLabel, onDone, onExit, onOpe
               onAnswered={(correct, picked) => onAnswered(item.id, correct, picked)}
               nextLabel={item.id === lastKey ? lastLabel : undefined}
               onNext={item.id === lastKey ? onDone : () => pager.current?.next()}
+              onReplay={setReplay}
             />
           )
         }

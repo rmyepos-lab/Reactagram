@@ -20,6 +20,11 @@ type Props = {
   onNext: () => void;
   /** Button text after answering. The last question of a quiz says "See results". */
   nextLabel?: string;
+  /**
+   * The active card hands up a way to replay its line when it stays quiet (the learner already
+   * heard it), so the screen's speaker button can show "muted" and play it on tap.
+   */
+  onReplay?: React.Dispatch<React.SetStateAction<(() => void) | null>>;
 };
 
 const LETTERS = ['A', 'B', 'C', 'D'];
@@ -40,25 +45,63 @@ export const QuizReelCard = React.memo(function QuizReelCardBase({
   onAnswered,
   onNext,
   nextLabel = 'Next question',
+  onReplay,
 }: Props) {
   const [picked, setPicked] = useState<number | null>(initialPicked ?? null);
   /** Lines already read aloud: coming back to the card or the tab doesn't repeat them. */
   const spoken = useRef(new Set<string>(initialPicked == null ? [] : [quiz.say, quiz.explainSay]));
   const answered = picked !== null;
   const correct = picked === quiz.answer;
+  const line = answered ? quiz.explainSay : quiz.say;
+  /** The line already played during this visit to the card (empty when the card is away). */
+  const [playedNow, setPlayedNow] = useState<string | null>(null);
+  const stopPlaying = useRef<(() => void) | null>(null);
 
-  // Read the question aloud, then the explanation once it is answered.
+  const play = (text: string) => {
+    stopPlaying.current?.();
+    spoken.current.add(text);
+    setPlayedNow(text);
+    const stop = narrate(text, () => undefined, false, quiz.id);
+    stopPlaying.current = () => {
+      stop();
+      stopPlaying.current = null;
+    };
+  };
+
+  // Read the question aloud on every visit until it is answered, then the explanation. An
+  // answered question stays quiet when the learner comes back: the speaker button replays it.
   useEffect(() => {
-    if (!active || muted) {
+    if (active && !muted && (!answered || !spoken.current.has(line))) {
+      play(line);
+    }
+    // `play` is a new function each render; the line and the card are what matter here.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [active, muted, line, quiz]);
+
+  // Leaving the card silences the voice.
+  useEffect(
+    () => () => {
+      stopPlaying.current?.();
+      setPlayedNow(null);
+    },
+    [active],
+  );
+  // Turning the sound off silences it too. Turning it back on must not stop a line just asked for.
+  useEffect(() => {
+    if (muted) {
+      stopPlaying.current?.();
+    }
+  }, [muted]);
+
+  const quiet = active && answered && spoken.current.has(line) && playedNow !== line;
+  useEffect(() => {
+    if (!active || !onReplay) {
       return;
     }
-    const line = answered ? quiz.explainSay : quiz.say;
-    if (spoken.current.has(line)) {
-      return;
-    }
-    spoken.current.add(line);
-    return narrate(line, () => undefined, false, quiz.id);
-  }, [active, muted, answered, quiz]);
+    onReplay(() => (quiet ? () => play(line) : null));
+    return () => onReplay(null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [active, quiet, line, onReplay]);
 
   const pick = (i: number) => {
     if (answered) {
