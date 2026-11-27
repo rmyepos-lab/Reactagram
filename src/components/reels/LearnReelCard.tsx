@@ -47,6 +47,16 @@ const VOICE_RIGHT = 76;
 const TYPE_TICK_MS = 40;
 /** The caption finishes typing at this share of the line's estimated speaking time, never behind the voice. */
 const TYPE_PACE = 0.85;
+/** The pause/replay badge: small, and shown only briefly so it never hides the code for long. */
+const BADGE = 56;
+const BADGE_SHOW_MS = 1000;
+
+/** Puts the badge in the gap under the slide; if the gap is too small, just above the caption. */
+function badgeTop(contentBottom: number | null, captionTop: number | null): number | undefined {
+  if (contentBottom === null || captionTop === null) return undefined;
+  const gap = captionTop - contentBottom;
+  return gap >= BADGE + 16 ? contentBottom + (gap - BADGE) / 2 : captionTop - BADGE - 8;
+}
 
 /** One narrated lesson: slides advance by themselves, tap to pause. */
 export const LearnReelCard = React.memo(function LearnReelCardBase({
@@ -60,6 +70,9 @@ export const LearnReelCard = React.memo(function LearnReelCardBase({
   const [part, setPart] = useState(0);
   const [paused, setPaused] = useState(false);
   const [finished, setFinished] = useState(false);
+  // The line whose voice has really started ("slide:part"): the caption types only after that.
+  const [voiced, setVoiced] = useState<string | null>(null);
+  const lineKey = `${index}:${part}`;
   // Where the slide's content ends and the caption starts, measured once per slide: the fox fills the gap.
   const [contentBottom, setContentBottom] = useState<number | null>(null);
   const [captionTop, setCaptionTop] = useState<number | null>(null);
@@ -90,6 +103,7 @@ export const LearnReelCard = React.memo(function LearnReelCardBase({
       setPart(0);
       setPaused(false);
       setFinished(false);
+      setVoiced(null);
     }
   }, [active]);
 
@@ -118,6 +132,7 @@ export const LearnReelCard = React.memo(function LearnReelCardBase({
         },
         muted,
         reel.id,
+        () => setVoiced(lineKey),
       );
     };
     // A new slide's first line waits for the slide to finish sliding in; diagram steps follow on.
@@ -134,7 +149,7 @@ export const LearnReelCard = React.memo(function LearnReelCardBase({
         clearTimeout(gap);
       }
     };
-  }, [playing, line, part, lastLine, last, muted, reel.id]);
+  }, [playing, line, part, lastLine, last, muted, reel.id, lineKey]);
 
   const scrub = useSharedValue(0);
   useEffect(() => {
@@ -149,6 +164,8 @@ export const LearnReelCard = React.memo(function LearnReelCardBase({
       setPart(0);
       setFinished(false);
     } else {
+      // Playing again restarts the line's voice, so the caption waits for it again too.
+      setVoiced(null);
       setPaused(p => !p);
     }
   };
@@ -214,7 +231,7 @@ export const LearnReelCard = React.memo(function LearnReelCardBase({
           />
         ) : null}
         <VoiceWave playing={playing && !muted} />
-        <TypingCaption line={line} playing={playing} delay={part === 0 ? durations.slow : 0} />
+        <TypingCaption line={line} playing={playing} started={voiced === lineKey} />
       </View>
 
       <ActionRail id={reel.id} title={reel.title} sourceUrl={reel.sourceUrl} />
@@ -226,16 +243,11 @@ export const LearnReelCard = React.memo(function LearnReelCardBase({
       </View>
 
       {paused || finished ? (
-        <Animated.View
-          entering={FadeIn.duration(durations.fast)}
-          exiting={FadeOut.duration(durations.fast)}
-          pointerEvents="none"
-          style={styles.overlay}
-        >
-          <View style={styles.overlayIcon}>
-            <Icon name={finished ? 'check' : 'play'} size={34} color={palette.text} filled={!finished} />
-          </View>
-        </Animated.View>
+        <StatusBadge
+          key={finished ? 'done' : 'paused'}
+          finished={finished}
+          top={badgeTop(contentBottom, captionTop)}
+        />
       ) : null}
 
       <View style={styles.scrub}>
@@ -244,6 +256,29 @@ export const LearnReelCard = React.memo(function LearnReelCardBase({
     </Pressable>
   );
 });
+
+/** Play badge while paused (fades out after a second) or a check when the reel is done (stays). */
+function StatusBadge({ finished, top }: { finished: boolean; top: number | undefined }) {
+  const [shown, setShown] = useState(true);
+  useEffect(() => {
+    if (finished) return;
+    const timer = setTimeout(() => setShown(false), BADGE_SHOW_MS);
+    return () => clearTimeout(timer);
+  }, [finished]);
+  if (!shown) return null;
+  return (
+    <Animated.View
+      entering={FadeIn.duration(durations.fast)}
+      exiting={FadeOut.duration(durations.base)}
+      pointerEvents="none"
+      style={top === undefined ? styles.overlay : [styles.badgeRow, { top }]}
+    >
+      <View style={styles.overlayIcon}>
+        <Icon name={finished ? 'check' : 'play'} size={26} color={palette.text} filled={!finished} />
+      </View>
+    </Animated.View>
+  );
+}
 
 /** The fox tutor: greets on the title slide, then steps aside and points at the lesson. */
 function Tutor({
@@ -293,24 +328,26 @@ function Tutor({
 function TypingCaption({
   line,
   playing,
-  delay,
+  started,
 }: {
   line: string;
   playing: boolean;
-  /** Wait before typing, matching the voice's wait for the slide to slide in. */
-  delay: number;
+  /** The voice for this line has started (after its download): typing follows it from here. */
+  started: boolean;
 }) {
   const reduceMotion = useReducedMotion();
   const [shown, setShown] = useState(0);
   const elapsed = useRef(0);
 
   useEffect(() => {
-    elapsed.current = -delay;
-    setShown(0);
-  }, [line, delay]);
+    if (!started) {
+      elapsed.current = 0;
+      setShown(0);
+    }
+  }, [line, started]);
 
   useEffect(() => {
-    if (!playing || reduceMotion) {
+    if (!playing || !started || reduceMotion) {
       return;
     }
     const total = speakingSeconds(line) * 1000 * TYPE_PACE;
@@ -323,7 +360,7 @@ function TypingCaption({
       }
     }, TYPE_TICK_MS);
     return () => clearInterval(id);
-  }, [line, playing, reduceMotion]);
+  }, [line, playing, started, reduceMotion]);
 
   const typed = !playing || reduceMotion ? line.length : shown;
   return (
@@ -383,13 +420,14 @@ const styles = StyleSheet.create({
   },
   foot: { position: 'absolute', left: 16, right: 76, bottom: 22 },
   overlay: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center' },
+  badgeRow: { position: 'absolute', left: 0, right: 0, alignItems: 'center' },
   overlayIcon: {
-    width: 76,
-    height: 76,
-    borderRadius: 38,
+    width: BADGE,
+    height: BADGE,
+    borderRadius: BADGE / 2,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: 'rgba(42,45,49,0.85)',
+    backgroundColor: 'rgba(42,45,49,0.6)',
   },
   scrub: { position: 'absolute', left: 0, right: 0, bottom: 0, height: 3, backgroundColor: palette.chip },
   scrubFill: { height: '100%', backgroundColor: palette.text },

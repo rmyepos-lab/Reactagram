@@ -1,5 +1,5 @@
 import { learnJson, quizJson } from './reels.generated';
-import type { Curriculum, LearnReel, QuizReel } from './schema';
+import type { Curriculum, LearnReel, LearnSlide, QuizReel } from './schema';
 import curriculumJson from '../../../content/curriculum.json';
 
 export type { Diagram, DiagramStep, LearnReel, LearnSlide, QuizReel, Reel } from './schema';
@@ -52,3 +52,10 @@ export function previewCode(reel: LearnReel): { code: string; highlight?: number
   const slide = reel.slides.find(s => s.code);
   return slide?.code ? { code: slide.code, highlight: slide.highlight } : null;
 }
+
+/** First diagram slide of a learn reel, for previews of reels without code. */
+export const previewVisual = (reel: LearnReel): LearnSlide | undefined => reel.slides.find(s => s.visual);
+
+/** The key line of a learn reel (first on-screen text after the title), for previews without code or diagram. */
+export const previewText = (reel: LearnReel): string | undefined =>
+  reel.slides.slice(1).find(s => s.text)?.text;

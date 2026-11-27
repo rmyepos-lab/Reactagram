@@ -1,1 +1,1 @@
-export { configureNarration, narrate } from './narrator';
+export { configureNarration, narrate, stopNarration } from './narrator';

@@ -1,10 +1,17 @@
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
-import { previewCode, type LearnReel, type QuizReel } from '../features/content';
+import {
+  diagramState,
+  previewCode,
+  previewText,
+  previewVisual,
+  type LearnReel,
+  type QuizReel,
+} from '../features/content';
 import { postStatus, postXp, progress, useProgress, type PostStatus } from '../features/progress';
 import { colors, fonts, radii, reel as palette } from '../theme';
-import { CodeBlock, shareReel } from './reels';
-import { AppText, Icon, IconButton, PressableScale, type IconName } from './ui';
+import { CodeBlock, Diagram, shareReel } from './reels';
+import { AppText, Chip, Icon, IconButton, PressableScale, type IconName } from './ui';
 
 /**
  * The status pill. Only states that invite the learner in get one: a "done" or "missed" mark
@@ -27,6 +34,9 @@ export const PostCard = React.memo(function PostCardBase({ reel, onOpen }: Props
   const isLearn = reel.kind === 'learn';
   const title = isLearn ? reel.title : reel.question;
   const code = isLearn ? previewCode(reel) : reel.code ? { code: reel.code } : null;
+  // Posts without code show the diagram, the key line, or the quiz answers instead.
+  const visual = isLearn && !code ? previewVisual(reel) : undefined;
+  const keyLine = isLearn && !code && !visual ? previewText(reel) : undefined;
   const subtitle = isLearn
     ? `Learn reel · ${reel.slides.length} slides · voice-over`
     : `Quiz · ${reel.options.length} answers`;
@@ -67,6 +77,23 @@ export const PostCard = React.memo(function PostCardBase({ reel, onOpen }: Props
               background="transparent"
               radius={0}
             />
+          </View>
+        ) : visual?.visual ? (
+          <View pointerEvents="none" style={styles.extra}>
+            <Diagram
+              diagram={visual.visual}
+              visible={diagramState(visual.visual, visual.steps, visual.steps?.length ?? 0).visible}
+            />
+          </View>
+        ) : keyLine ? (
+          <AppText weight="bold" size={14.5} leading={1.4} color={palette.muted} numberOfLines={3} style={styles.extra}>
+            {keyLine}
+          </AppText>
+        ) : !isLearn ? (
+          <View pointerEvents="none" style={[styles.answers, styles.extra]}>
+            {reel.options.map(option => (
+              <Chip key={option} label={option} background={palette.chip} color={palette.chipText} />
+            ))}
           </View>
         ) : null}
       </PressableScale>
@@ -127,6 +154,8 @@ const styles = StyleSheet.create({
     backgroundColor: palette.codeAlt,
     overflow: 'hidden',
   },
+  extra: { marginTop: 12, marginBottom: 12 },
+  answers: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   actions: { flexDirection: 'row', alignItems: 'center', paddingLeft: 6, paddingRight: 14, paddingVertical: 2 },
   pill: {
     flexDirection: 'row',

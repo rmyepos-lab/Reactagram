@@ -4,7 +4,10 @@ import {
   StyleSheet,
   View,
   type LayoutChangeEvent,
+  type NativeScrollEvent,
+  type NativeSyntheticEvent,
 } from 'react-native';
+import { stopNarration } from '../../features/narration';
 
 export type ReelPagerHandle = { next: () => void };
 
@@ -50,14 +53,35 @@ function ReelPagerInner<T>(
     setHeight(Math.round(e.nativeEvent.layout.height));
   }, []);
 
-  // FlatList needs a stable callback here, so it reads the latest props from a ref.
+  // FlatList needs stable callbacks here, so they read the latest props from a ref.
+  const activate = useRef((index: number) => {
+    const { data: items, activeIndex: current } = latest.current;
+    if (index === current || index < 0 || index >= items.length) {
+      return;
+    }
+    // Silence the old reel now: its own cleanup only runs after the next render, which can lag.
+    stopNarration();
+    latest.current.activeIndex = index;
+    setActiveIndex(index);
+    latest.current.onActiveChange?.(items[index], index);
+  }).current;
+
   const onViewable = useRef(({ viewableItems }: Viewable<T>) => {
     const first = viewableItems[0];
-    if (first?.index != null && first.index !== latest.current.activeIndex) {
-      setActiveIndex(first.index);
-      latest.current.onActiveChange?.(first.item, first.index);
+    if (first?.index != null) {
+      activate(first.index);
     }
   }).current;
+
+  // Fires as soon as the snap settles, before the viewability check catches up.
+  const onSnap = useCallback(
+    (e: NativeSyntheticEvent<NativeScrollEvent>) => {
+      if (height > 0) {
+        activate(Math.round(e.nativeEvent.contentOffset.y / height));
+      }
+    },
+    [activate, height],
+  );
 
   return (
     <View style={[styles.fill, { backgroundColor: background }]} onLayout={onLayout}>
@@ -80,6 +104,7 @@ function ReelPagerInner<T>(
           showsVerticalScrollIndicator={false}
           overScrollMode="never"
           onViewableItemsChanged={onViewable}
+          onMomentumScrollEnd={onSnap}
           viewabilityConfig={VIEWABILITY}
           onEndReached={onNeedMore}
           onEndReachedThreshold={2}

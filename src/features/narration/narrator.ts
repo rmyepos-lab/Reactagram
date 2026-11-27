@@ -24,6 +24,8 @@ const onError = Speech.onError as Subscribe;
 const KEPT_LINES = 3;
 const loaded = new Map<string, Promise<AudioBuffer>>();
 let context: AudioContext | null = null;
+/** The line speaking now, so a swipe can silence it at once, before React re-renders. */
+let current: Cancel | null = null;
 
 /** Downloads and decodes one recorded line. Failed downloads are forgotten so they can retry. */
 function load(url: string): Promise<AudioBuffer> {
@@ -54,8 +56,24 @@ function load(url: string): Promise<AudioBuffer> {
  * time the line would take instead, so reels keep their pace. Returns a function that
  * cancels everything.
  */
-export function narrate(text: string, onDone: () => void, silent = false, reelId?: string): Cancel {
+export function narrate(
+  text: string,
+  onDone: () => void,
+  silent = false,
+  reelId?: string,
+  /** Called once when the voice actually starts (after any download), so captions can follow it. */
+  onStart?: () => void,
+): Cancel {
+  // Only one line speaks at a time: a new line silences the one before.
+  current?.();
   let finished = false;
+  let started = false;
+  const begin = () => {
+    if (!started && !finished) {
+      started = true;
+      onStart?.();
+    }
+  };
   let speechId: string | null = null;
   let usedPhoneVoice = false;
   let player: AudioBufferSourceNode | null = null;
@@ -84,6 +102,7 @@ export function narrate(text: string, onDone: () => void, silent = false, reelId
   };
   const waitInstead = () => {
     timer = setTimeout(done, speakingSeconds(text) * 1000);
+    begin();
   };
 
   const speakWithPhone = () => {
@@ -99,6 +118,9 @@ export function narrate(text: string, onDone: () => void, silent = false, reelId
       .then(() => (finished ? null : Speech.speak(text)))
       .then(id => {
         speechId = id;
+        if (id) {
+          begin();
+        }
       })
       .catch(() => {
         if (!finished) {
@@ -133,6 +155,7 @@ export function narrate(text: string, onDone: () => void, silent = false, reelId
           source.start();
         }
         player = source;
+        begin();
       })
       .catch(() => {
         if (!finished) {
@@ -155,7 +178,10 @@ export function narrate(text: string, onDone: () => void, silent = false, reelId
     }
   }
 
-  return () => {
+  const cancel = () => {
+    if (current === cancel) {
+      current = null;
+    }
     if (finished) {
       return;
     }
@@ -173,6 +199,13 @@ export function narrate(text: string, onDone: () => void, silent = false, reelId
       Speech.stop().catch(() => undefined);
     }
   };
+  current = cancel;
+  return cancel;
+}
+
+/** Stops whatever is speaking. The reel that was speaking stays where it is. */
+export function stopNarration() {
+  current?.();
 }
 
 export function configureNarration() {
