@@ -6,7 +6,7 @@ import { AppText } from './AppText';
 type Props = TextInputProps & {
   label: string;
   error?: string | null;
-  /** Use the code font (license keys). */
+  /** Use the code font. */
   mono?: boolean;
   borderColor?: string;
   labelColor?: string;

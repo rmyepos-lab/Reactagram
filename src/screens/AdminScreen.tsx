@@ -13,7 +13,7 @@ import {
 import type { RootScreenProps } from '../navigation/types';
 import { colors, radii } from '../theme';
 
-const GROUPS = ['Ads', 'Pro', 'Support'] as const;
+const GROUPS = ['Ads', 'Support'] as const;
 
 /**
  * Hidden admin screen. Signing in proves nothing to the app itself: the database decides

@@ -1,5 +1,4 @@
 import React, { useCallback, useState } from 'react';
-import { useNavigation } from '@react-navigation/native';
 import { AdOptionsSheet } from './AdOptionsSheet';
 import { useAds } from './AdsProvider';
 
@@ -8,7 +7,6 @@ import { useAds } from './AdsProvider';
  * Use `open(slotId)` from a sponsored item and render `sheet` once in the screen.
  */
 export function useAdSheet(feed: string) {
-  const navigation = useNavigation();
   const { remove } = useAds();
   const [slotId, setSlotId] = useState<string | null>(null);
   const close = useCallback(() => setSlotId(null), []);
@@ -22,10 +20,6 @@ export function useAdSheet(feed: string) {
           remove(feed, slotId);
         }
         close();
-      }}
-      onActivateKey={() => {
-        close();
-        navigation.navigate('Tabs', { screen: 'Profile' });
       }}
     />
   );

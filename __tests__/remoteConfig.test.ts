@@ -1,9 +1,9 @@
 import { changedRows, DEFAULT_CONFIG, mergeConfig } from '../src/features/remoteConfig/schema';
 
 describe('remote config', () => {
-  it('starts with ads on and Pro activation off (coming soon)', () => {
+  it('starts with ads on and has no Pro key settings', () => {
     expect(DEFAULT_CONFIG.adsEnabled).toBe(true);
-    expect(DEFAULT_CONFIG.proActivationEnabled).toBe(false);
+    expect('proActivationEnabled' in DEFAULT_CONFIG).toBe(false);
   });
 
   it('applies server rows over the defaults', () => {
@@ -13,7 +13,7 @@ describe('remote config', () => {
     ]);
     expect(next.adsEnabled).toBe(false);
     expect(next.contactEmail).toBe('help@example.com');
-    expect(next.proActivationEnabled).toBe(false);
+    expect(next.helpUrl).toBe(DEFAULT_CONFIG.helpUrl);
   });
 
   it('ignores unknown keys and values of the wrong type', () => {

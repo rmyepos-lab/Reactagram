@@ -50,13 +50,14 @@ create trigger app_config_touch before update on public.app_config
 -- Starting values. Public values only: never store API secrets in this table.
 insert into public.app_config (key, value) values
   ('adsEnabled', 'true'),
-  ('proActivationEnabled', 'false'),
   ('helpUrl', '""'),
   ('contactEmail', '""'),
-  ('contactWhatsapp', '""'),
-  ('lemonSqueezyStoreId', '""'),
-  ('lemonSqueezyProductId', '""')
+  ('contactWhatsapp', '""')
 on conflict (key) do nothing;
+
+-- Pro keys were dropped: remove their old settings if an earlier setup added them.
+delete from public.app_config
+  where key in ('proActivationEnabled', 'lemonSqueezyStoreId', 'lemonSqueezyProductId');
 
 -- After creating your admin user (Authentication > Users > Add user), make it an admin.
 -- Replace the email, then run this line on its own:

@@ -38,8 +38,8 @@ Hookd is an Android app that teaches React in about 15 minutes a day with Instag
 - **Ads:** `react-native-applovin-max` 9.6.0, native ads only.
   - **Never use AdMob** (`react-native-google-mobile-ads`).
 - **Splash screen:** the Android 12+ SplashScreen API (`androidx.core:core-splashscreen`). No custom JavaScript splash screen.
-- **Remote config and admin:** Supabase, called with plain `fetch` (no Supabase package). Only the project URL and the anon key are in the app. Never put the `service_role` key, the Lemon Squeezy API key or any other secret in the app or in the `app_config` table.
-- **Pro:** not live yet: the Pro card says "Coming soon" until the admin switches `proActivationEnabled` on. Later: a license key bought outside the app and outside Google Play. The app only activates and re-validates the key through the payment provider's license API (the provider isn't chosen yet: ask before writing this part). No Google Play Billing, no checkout and no purchase flow inside the app.
+- **Remote config and admin:** Supabase, called with plain `fetch` (no Supabase package). Only the project URL and the anon key are in the app. Never put the `service_role` key, a payment provider's API key or any other secret in the app or in the `app_config` table.
+- **Pro:** not live. Pro keys were dropped for now (Lemon Squeezy is closing; no payment provider chosen), so the Pro card only says "Coming soon" and the app has no key field. Ask before bringing any Pro purchase or key back. No Google Play Billing, no checkout and no purchase flow inside the app.
 - **Build:** `.github/workflows/android.yml`. A push only runs the code checks. APKs are built by hand (Run workflow): `dev-apk` (debug, loads JavaScript from Metro) or `test-apk` (standalone, debug key). When a change needs a new APK (anything in `android/`, a package added, removed or upgraded, or the keys written by `scripts/write-env.ts`), start the `dev-apk` build yourself and tell me. Never start a `test-apk` or production build unless I ask. **APKs are built only in GitHub Actions, never on the computer** (no `npm run android`, `react-native run-android` or `./gradlew assemble...`). To run the app, use the installed dev app with Metro: see `BUILD.md`. The production AAB and Play release are not set up yet: ask before adding them. Requirements: Node 22.13+, JDK 17, Android SDK.
 
 ## 3. Rules that prevent mistakes
@@ -69,17 +69,17 @@ Hookd is an Android app that teaches React in about 15 minutes a day with Instag
 
 - **Ads, Learn feed:** 1 native "Sponsored" reel every 7 reels.
   - It sits inside the stream: full screen, muted, skipped with one swipe.
-  - The ••• menu offers Hide this ad, Why am I seeing this, and "Have a Pro key? Activate it". It never promotes buying Pro.
+  - The ••• menu offers Hide this ad and Why am I seeing this. It never promotes buying Pro.
 - **Ads, Home feed:** 1 sponsored post every 6 posts.
 - **Ads, Quiz:** inside a quiz, an ad slot comes after every 6 questions. No ad between the last question and the results.
 - **Never show:** interstitials, app-open ads, rewarded ads, banners over lessons, or ads next to quiz answers.
 - **Free plan:** Learn reels never end, and the learner can start as many quizzes as they like. There's no daily limit.
-- **Pro:** removes every ad. The Pro status is cached on the phone and re-validated from time to time.
+- **Pro:** removes every ad (`useIsPro`). Nothing can switch it on while Pro keys are dropped.
 - **Admin:** tapping the version line in Profile 7 times opens a hidden Admin screen (only when Supabase is set up). After signing in, the admin can switch ads on or off and edit public settings for all users. The database rules in `supabase/setup.sql` decide who may save; the app is never trusted. Ad frequency rules are fixed in code, not remote.
 - **Never promote buying Pro inside the app** (Google Play payments policy):
   - No price, "Buy", "Upgrade", "Get Pro" button, purchase link or text explaining how to buy, anywhere in the app or the Play listing.
-  - The Profile Pro card says "Coming soon" while activation is off. When it's on, it only says "Have a Hookd Pro key? Activate it here." with the key field and Activate button.
-  - The ad options sheet offers Hide this ad, Why am I seeing this, and, only while activation is on, "Have a Pro key? Activate it" (opens Profile).
+  - The Profile Pro card only says "Coming soon".
+  - The ad options sheet only offers Hide this ad and Why am I seeing this.
   - **Help & guide** opens the help website. That site must never link to the sales site.
   - **Contact us** is neutral: topics Help, Feedback, Problem, Other; email, message, WhatsApp. No mention of Pro or buying.
 - **Reviews:** a wrong quiz answer comes back after 1, 3 and 7 days.
@@ -139,7 +139,7 @@ __tests__/                          tests for pure logic
 - **Imports:** screens import from a feature's `index.ts`, not from its inner files.
 - **Remote settings:** to add one, add it to the `RemoteConfig` type, `DEFAULT_CONFIG` and `CONFIG_FIELDS` in `src/features/remoteConfig/schema.ts` and to `supabase/setup.sql`. Read it with `useRemoteConfig('key')`.
 - **zod is for scripts only.** Don't import it at runtime in `src/` (type-only imports are fine): the app's Babel preset can't bundle it.
-- **Not built yet:** Pro key activation (`src/features/pro/licenseService.ts` is a stub until the payment provider is chosen) and the ad consent flow.
+- **Not built yet:** the ad consent flow. Pro keys are dropped for now (see section 2).
 
 ## 7. How to answer
 

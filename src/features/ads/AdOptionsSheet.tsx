@@ -3,23 +3,18 @@ import Animated, { FadeInDown } from 'react-native-reanimated';
 import { StyleSheet } from 'react-native';
 import { AppText, BottomSheet, ListRow } from '../../components/ui';
 import { APP_NAME } from '../../config/app';
-import { useRemoteConfig } from '../remoteConfig';
 import { colors, radii } from '../../theme';
 
 type Props = {
   visible: boolean;
   onClose: () => void;
   onHide: () => void;
-  /** Opens Profile, where a Pro key can be activated. */
-  onActivateKey: () => void;
 };
 
 /**
- * The ••• menu of a sponsored item. Play policy: it may point to key activation (only
- * while activation is switched on), but it must never mention prices or how to buy.
+ * The ••• menu of a sponsored item. Play policy: it must never mention Pro, prices or how to buy.
  */
-export function AdOptionsSheet({ visible, onClose, onHide, onActivateKey }: Props) {
-  const canActivate = useRemoteConfig('proActivationEnabled');
+export function AdOptionsSheet({ visible, onClose, onHide }: Props) {
   const [showWhy, setShowWhy] = useState(false);
 
   useEffect(() => {
@@ -42,9 +37,6 @@ export function AdOptionsSheet({ visible, onClose, onHide, onActivateKey }: Prop
             next to quiz answers.
           </AppText>
         </Animated.View>
-      ) : null}
-      {canActivate ? (
-        <ListRow icon="key" label="Have a Pro key? Activate it" onPress={onActivateKey} />
       ) : null}
     </BottomSheet>
   );

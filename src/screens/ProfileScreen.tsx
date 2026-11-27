@@ -1,10 +1,10 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useMemo, useRef } from 'react';
 import { Linking, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import Animated, { FadeInDown, ZoomIn } from 'react-native-reanimated';
-import { AppText, Icon, LedgeButton, ListRow, ProgressBar, Screen, TextField } from '../components/ui';
+import { AppText, Icon, ListRow, ProgressBar, Screen } from '../components/ui';
 import { APP_NAME, APP_VERSION } from '../config/app';
 import { learnReels, quizReels, topics } from '../features/content';
-import { LICENSE_MESSAGES, pro, useIsPro } from '../features/pro';
+import { useIsPro } from '../features/pro';
 import { quizAccuracy, useProgress } from '../features/progress';
 import { remoteConfig, useRemoteConfig } from '../features/remoteConfig';
 import type { TabScreenProps } from '../navigation/types';
@@ -157,26 +157,12 @@ function Stat({ value, label, bg, fg }: { value: string; label: string; bg: stri
 }
 
 /**
- * Pro card. Until the admin switches key activation on it only says "Coming soon".
+ * Pro card. Pro keys are dropped for now (no payment provider), so it only says "Coming soon".
  * Play policy: this card must never show a price, a buy button,
  * a purchase link or text that explains how to buy.
  */
 function ProCard() {
   const isPro = useIsPro();
-  const canActivate = useRemoteConfig('proActivationEnabled');
-  const [key, setKey] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  const activate = async () => {
-    setBusy(true);
-    setError(null);
-    const result = await pro.activate(key);
-    setBusy(false);
-    if (!result.ok) {
-      setError(LICENSE_MESSAGES[result.reason]);
-    }
-  };
 
   return (
     <View style={styles.pro}>
@@ -190,43 +176,13 @@ function ProCard() {
             Pro is active. Ads are off.
           </AppText>
         </Animated.View>
-      ) : !canActivate ? (
+      ) : (
         <View style={styles.proActive}>
           <Icon name="clock" size={20} color={colors.onProContainer} />
           <AppText weight="extrabold" size={14.5} color={colors.onProContainer}>
             Coming soon
           </AppText>
         </View>
-      ) : (
-        <>
-          <AppText weight="bold" size={13.5} color={colors.onProContainer}>
-            Have a {APP_NAME} Pro key? Activate it here.
-          </AppText>
-          <TextField
-            label="License key"
-            value={key}
-            onChangeText={text => {
-              setKey(text);
-              setError(null);
-            }}
-            placeholder="XXXX-XXXX-XXXX-XXXX"
-            autoCapitalize="characters"
-            autoCorrect={false}
-            mono
-            error={error}
-            borderColor={colors.proOutline}
-            labelColor={colors.onProContainer}
-          />
-          <LedgeButton
-            label={busy ? 'Checking…' : 'Activate'}
-            tone="pro"
-            uppercase={false}
-            height={48}
-            radius={14}
-            disabled={busy || key.trim().length === 0}
-            onPress={activate}
-          />
-        </>
       )}
     </View>
   );
